@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "required": ["orderId", "restaurantId", "orderValue", "items", "createdAt"],
+  "properties": {
+    "orderId": { "type": "string" },
+    "restaurantId": { "type": "string" },
+    "orderValue": { "type": "number" },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["itemId", "quantity", "value"],
+        "properties": {
+          "itemId": { "type": "string" },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "value": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "createdAt": { "type": "string", "format": "date-time" }
+  }
+}

@@ -1,0 +1,97 @@
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:latest
+    command:
+      - redpanda start
+      - --overprovisioned
+      - --smp=1
+      - --memory=512M
+      - --reserve-memory=0M
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:19092
+      - --advertise-kafka-addr=INTERNAL://redpanda:9092,EXTERNAL://localhost:19092
+      - --rpc-addr=0.0.0.0:33145
+      - --advertise-rpc-addr=redpanda:33145
+    ports:
+      - "9092:9092"
+      - "19092:19092"
+      - "9644:9644"
+    restart: unless-stopped
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: redpanda:9092
+    ports:
+      - "8080:8080"
+    depends_on:
+      - redpanda
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_DATABASE: orders
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    restart: unless-stopped
+
+  mongo-express:
+    image: mongo-express:1
+    environment:
+      ME_CONFIG_MONGODB_SERVER: mongodb
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin
+    ports:
+      - "8081:8081"
+    depends_on:
+      - mongodb
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  api-node:
+    build:
+      context: ../services/api-node
+      dockerfile: Dockerfile
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+      KAFKAJS_NO_PARTITIONER_WARNING: "1"
+      MONGO_URL: mongodb://mongodb:27017
+      MONGO_DB: orders
+      REDIS_URL: redis://redis:6379
+      PORT: "3000"
+      ORDERS_TOPIC: orders.v1
+    ports:
+      - "3000:3000"
+    depends_on:
+      - redpanda
+      - mongodb
+      - redis
+    restart: unless-stopped
+
+  consumer-go:
+    build:
+      context: ../services/consumer-go
+      dockerfile: Dockerfile
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+      MONGO_URL: mongodb://mongodb:27017
+      MONGO_DB: orders
+      ORDERS_TOPIC: orders.v1
+      CONSUMER_GROUP: order-consumers
+    depends_on:
+      - redpanda
+      - mongodb
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
